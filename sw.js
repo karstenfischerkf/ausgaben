@@ -1,6 +1,6 @@
 // Kleiner Service Worker: macht die App installierbar und lädt die Oberfläche
 // auch bei schlechtem Netz. Daten (Google Apps Script) werden NIE zwischengespeichert.
-const CACHE = 'ausgaben-v2';
+const CACHE = 'ausgaben-v3';
 const DATEIEN = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
@@ -18,7 +18,7 @@ self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || url.origin !== location.origin) return; // Server-Anfragen nicht anfassen
   // Erst Netz (immer aktuelle Version), bei Ausfall die gespeicherte Kopie
   e.respondWith(
-    fetch(e.request)
+    fetch(e.request, { cache: 'no-cache' }) // immer beim Server nachfragen, ob es eine neue Version gibt
       .then(antwort => {
         const kopie = antwort.clone();
         caches.open(CACHE).then(c => c.put(e.request, kopie));

@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f766e">
+<title>Ausgaben teilen</title>
+<style>
+  :root {
+    --bg: #f3f5f7; --karte: #ffffff; --text: #1d2530; --leise: #667085; --rand: #e2e6eb;
+    --akzent: #0f766e; --auf-akzent: #ffffff; --kopf: #0f766e;
+    --plus: #15803d; --minus: #b42318; --radius: 14px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1418; --karte: #192027; --text: #e7edf3; --leise: #98a2b3; --rand: #2a333c;
+      --akzent: #2dd4bf; --auf-akzent: #052522; --kopf: #134e4a;
+      --plus: #4ade80; --minus: #f87171;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+         background: var(--bg); color: var(--text); -webkit-text-size-adjust: 100%; }
+  .kopf { position: sticky; top: 0; z-index: 5; background: var(--kopf); color: #fff;
+          padding: calc(12px + env(safe-area-inset-top)) 16px 12px; }
+  .kopf h1 { margin: 0 auto; max-width: 640px; font-size: 1.15rem; font-weight: 650; }
+  main { max-width: 640px; margin: 0 auto; padding: 14px 14px 48px; }
+  .karte { background: var(--karte); border: 1px solid var(--rand); border-radius: var(--radius);
+           padding: 14px 16px; margin: 14px 0; }
+  .karte h2 { font-size: 1rem; margin: 0 0 8px; }
+  .schmal { max-width: 380px; margin: 40px auto; }
+  button { font: inherit; color: var(--text); background: var(--karte); border: 1px solid var(--rand);
+           border-radius: 10px; padding: 10px 14px; cursor: pointer; }
+  button:disabled { opacity: .55; cursor: default; }
+  .primaer { background: var(--akzent); color: var(--auf-akzent); border-color: var(--akzent); font-weight: 600; }
+  .gross { width: 100%; padding: 14px; font-size: 1.05rem; margin-top: 4px; }
+  .gefahr { color: var(--minus); }
+  .gefahr-voll { background: var(--minus); border-color: var(--minus); color: #fff; font-weight: 600; }
+  .link { border: 0; background: none; padding: 0; color: var(--akzent); text-decoration: underline; }
+  a { color: var(--akzent); }
+  .klein-btn { padding: 7px 12px; font-size: .9rem; }
+  label { display: block; margin: 10px 0; font-size: .9rem; color: var(--leise); }
+  input, select, textarea { font: inherit; width: 100%; margin-top: 4px; padding: 10px 12px; color: var(--text);
+           background: var(--bg); border: 1px solid var(--rand); border-radius: 10px; }
+  input:disabled { opacity: .6; }
+  input[type=checkbox] { width: 20px; height: 20px; margin: 0; accent-color: var(--akzent); }
+  textarea { min-height: 110px; resize: vertical; }
+  .zwei { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .zwei label { margin-bottom: 0; }
+  .liste { list-style: none; margin: 0; padding: 0; }
+  .liste > li + li { border-top: 1px solid var(--rand); }
+  .zeile { display: block; width: 100%; text-align: left; border: 0; border-radius: 0; background: none;
+           padding: 11px 0; color: var(--text); text-decoration: none; }
+  .oben { display: flex; justify-content: space-between; gap: 12px; font-weight: 600; }
+  .betrag { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .salden { list-style: none; margin: 0; padding: 0; }
+  .salden li { display: flex; justify-content: space-between; padding: 6px 0; }
+  .salden li span:last-child { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .plus { color: var(--plus); } .minus { color: var(--minus); } .ok { color: var(--plus); }
+  .ausgleich { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; }
+  .ausg .oben span:first-child { font-weight: 500; color: var(--leise); }
+  .leise { color: var(--leise); } .klein { font-size: .85rem; }
+  .fehlertext { color: var(--minus); font-size: .9rem; margin: 8px 0 0; }
+  .fehlertext:empty { display: none; }
+  .fuss { text-align: center; color: var(--leise); font-size: .9rem; margin-top: 26px; }
+  .laden { text-align: center; color: var(--leise); padding: 48px 0; }
+  fieldset { border: 0; padding: 0; margin: 14px 0 0; }
+  legend { font-size: .9rem; color: var(--leise); padding: 0; }
+  .schalter { display: flex; align-items: center; gap: 10px; color: var(--text); margin: 8px 0; font-size: .95rem; }
+  .anteile { list-style: none; margin: 4px 0 0; padding: 0; }
+  .anteile li { display: grid; grid-template-columns: 1fr 92px 84px; align-items: center; gap: 8px; padding: 5px 0; }
+  .anteile .check { display: flex; align-items: center; gap: 10px; margin: 0; color: var(--text); font-size: 1rem; }
+  .pz { display: flex; align-items: center; gap: 4px; }
+  .pz input { margin: 0; padding: 8px; text-align: right; }
+  .euro { text-align: right; font-size: .85rem; color: var(--leise); font-variant-numeric: tabular-nums; }
+  #summe { margin: 6px 0 0; font-weight: 600; }
+  .knoepfe { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; margin-top: 16px; }
+  .knoepfe .links { margin-right: auto; }
+  .gruppe-info { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 11px 0; }
+  .gruppe-info .knoepfe { margin: 0; flex-wrap: nowrap; }
+  .dialog-hg { position: fixed; inset: 0; z-index: 20; background: rgba(0,0,0,.45);
+               display: flex; align-items: flex-end; justify-content: center; }
+  .dialog { background: var(--karte); width: 100%; max-width: 640px; max-height: 92vh; overflow: auto;
+            border-radius: 18px 18px 0 0; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); }
+  .dialog h2 { margin: 0 0 6px; font-size: 1.1rem; }
+  @media (min-width: 700px) { .dialog-hg { align-items: center; } .dialog { border-radius: 18px; } }
+  .toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); z-index: 30;
+           transform: translate(-50%, 40px); opacity: 0; pointer-events: none; transition: .25s;
+           background: #1d2530; color: #fff; padding: 10px 18px; border-radius: 999px; max-width: 90vw; width: max-content; text-align: center; }
+  .toast.zeigen { opacity: 1; transform: translate(-50%, 0); }
+  .toast.fehler { background: var(--minus); }
+</style>
+</head>
+<body>
+<header class="kopf"><h1 id="titel">Ausgaben teilen</h1></header>
+<main id="app"><div class="laden">Lädt …</div></main>
+<div id="toast" class="toast" role="status"></div>
+
+<script>
+/* ======== HIER die Web-App-URL aus Google Apps Script eintragen ======== */
+const API_URL = 'https://script.google.com/macros/s/AKfycbxj6MHJkb52xPOesFxmsihbimrMamQX0FjUCvRXwvsNwo17YTkmNyKx04LQ2gGUdroC0w/exec';
+/* ====================================================================== */
+
+const $ = (sel, el = document) => el.querySelector(sel);
+const $$ = (sel, el = document) => Array.from(el.querySelectorAll(sel));
+const app = $('#app');
+const euroFormat = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' });
+const fmt = cent => euroFormat.format(cent / 100);
+const prozentText = p => Number(p).toLocaleString('de-DE', { maximumFractionDigits: 1 });
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+/* ---------- lokaler Speicher (nur Bequemlichkeit: PINs & bekannte Gruppen) ---------- */
+function lokalLesen(k, standard) {
+  try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : standard; } catch (e) { return standard; }
+}
+function lokalSchreiben(k, v) {
+  try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) {}
+}
+function merkeGruppe(g) {
+  const liste = lokalLesen('ag_gruppen', []).filter(x => x.id !== g.id);
+  liste.unshift({ id: g.id, name: g.name });
+  lokalSchreiben('ag_gruppen', liste);
+}
+
+/* ---------- Server ---------- */
+async function api(aktion, daten = {}) {
+  if (API_URL.startsWith('HIER')) throw new Error('In der index.html ist noch keine Web-App-URL eingetragen.');
+  let antwort;
+  try {
+    // Text statt JSON-Header, damit Google Apps Script die Anfrage ohne Umweg annimmt
+    antwort = await fetch(API_URL, { method: 'POST', body: JSON.stringify({ aktion, ...daten }) });
+  } catch (e) { throw new Error('Keine Verbindung zum Server. Bist du online?'); }
+  let j;
+  try { j = await antwort.json(); } catch (e) { throw new Error('Unerwartete Antwort vom Server. Ist die Web-App für „Jeder“ freigegeben?'); }
+  if (!j.ok) throw new Error(j.fehler || 'Unbekannter Fehler');
+  return j;
+}
+
+/* ---------- kleine Bausteine ---------- */
+function setTitel(t) { $('#titel').textContent = t; document.title = t === 'Ausgaben teilen' ? t : t + ' – Ausgaben'; }
+function laden(text = 'Lädt …') { app.innerHTML = `<div class="laden">${esc(text)}</div>`; }
+function toast(text, fehler = false) {
+  const t = $('#toast');
+  t.textContent = text;
+  t.className = 'toast zeigen' + (fehler ? ' fehler' : '');
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => { t.className = 'toast'; }, 3200);
+}
+function fehlerSeite(text, nochmal) {
+  app.innerHTML = `<section class="karte schmal"><h2>Das hat nicht geklappt</h2>
+    <p class="fehlertext">${esc(text)}</p>
+    <div class="knoepfe"><a href="./" class="links">Startseite</a><button class="primaer" id="nochmal">Nochmal versuchen</button></div></section>`;
+  $('#nochmal').onclick = nochmal;
+}
+function oeffneDialog(html) {
+  const hg = document.createElement('div');
+  hg.className = 'dialog-hg';
+  hg.innerHTML = `<div class="dialog" role="dialog" aria-modal="true">${html}</div>`;
+  document.body.appendChild(hg);
+  document.body.style.overflow = 'hidden';
+  return hg.firstElementChild;
+}
+function schliesseDialog(d) {
+  d.closest('.dialog-hg').remove();
+  if (!$('.dialog-hg')) document.body.style.overflow = '';
+}
+function bestaetigen(text, ja = 'Ja', gefahr = false) {
+  return new Promise(fertig => {
+    const d = oeffneDialog(`<p>${esc(text)}</p><div class="knoepfe">
+      <button type="button" data-a="nein">Abbrechen</button>
+      <button type="button" data-a="ja" class="${gefahr ? 'gefahr-voll' : 'primaer'}">${esc(ja)}</button></div>`);
+    d.querySelector('[data-a=nein]').onclick = () => { schliesseDialog(d); fertig(false); };
+    d.querySelector('[data-a=ja]').onclick = () => { schliesseDialog(d); fertig(true); };
+  });
+}
+function zahlLesen(s) {
+  s = String(s || '').replace(/[\s€%]/g, '');
+  if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
+  const n = Number(s);
+  return s !== '' && isFinite(n) ? n : NaN;
+}
+function heute() {
+  const d = new Date();
+  d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+  return d.toISOString().slice(0, 10);
+}
+function datumDeutsch(iso) {
+  const [j, m, t] = String(iso).split('-');
+  return t && m && j ? `${t}.${m}.${j}` : iso;
+}
+
+/* ---------- Rechnen ---------- */
+// Verteilt einen Betrag in Cent nach Prozenten, so dass die Summe exakt stimmt.
+function verteile(betragCent, anteile) {
+  const namen = Object.keys(anteile);
+  const summe = namen.reduce((s, n) => s + Number(anteile[n]), 0);
+  const teile = namen.map(n => {
+    const exakt = betragCent * Number(anteile[n]) / summe;
+    const cent = Math.floor(exakt + 1e-9);
+    return { n, cent, rest: exakt - cent };
+  });
+  let rest = betragCent - teile.reduce((s, t) => s + t.cent, 0);
+  [...teile].sort((a, b) => b.rest - a.rest || a.n.localeCompare(b.n))
+    .forEach(t => { if (rest > 0) { t.cent++; rest--; } });
+  const erg = {};
+  teile.forEach(t => { erg[t.n] = t.cent; });
+  return erg;
+}
+function berechneSalden(mitglieder, eintraege) {
+  const s = {};
+  mitglieder.forEach(m => { s[m] = 0; });
+  for (const e of eintraege) {
+    s[e.bezahltVon] = (s[e.bezahltVon] || 0) + e.betragCent;
+    const v = verteile(e.betragCent, e.anteile);
+    for (const n in v) s[n] = (s[n] || 0) - v[n];
+  }
+  return s;
+}
+// Möglichst wenige Überweisungen: größte Schuld an größtes Guthaben.
+function berechneAusgleich(salden) {
+  const plus = [], minus = [];
+  for (const n in salden) {
+    if (salden[n] > 0) plus.push({ n, c: salden[n] });
+    else if (salden[n] < 0) minus.push({ n, c: -salden[n] });
+  }
+  plus.sort((a, b) => b.c - a.c);
+  minus.sort((a, b) => b.c - a.c);
+  const zahlungen = [];
+  let i = 0, j = 0;
+  while (i < minus.length && j < plus.length) {
+    const b = Math.min(minus[i].c, plus[j].c);
+    zahlungen.push({ von: minus[i].n, an: plus[j].n, cent: b });
+    minus[i].c -= b; plus[j].c -= b;
+    if (minus[i].c === 0) i++;
+    if (plus[j].c === 0) j++;
+  }
+  return zahlungen;
+}
+
+/* ================= Gruppenansicht ================= */
+let zustand = { gruppe: null, eintraege: [], pin: null };
+
+async function oeffneGruppe(id, pinNeu) {
+  const pins = lokalLesen('ag_pins', {});
+  const pin = pinNeu ?? pins[id];
+  if (!pin) return pinFormular(id);
+  laden();
+  try {
+    const d = await api('gruppe.laden', { gruppe: id, pin });
+    pins[id] = pin;
+    lokalSchreiben('ag_pins', pins);
+    merkeGruppe(d.gruppe);
+    zustand = { gruppe: d.gruppe, eintraege: d.eintraege, pin };
+    zeigeGruppe();
+  } catch (e) {
+    if (/PIN|Versuche/.test(e.message)) {
+      delete pins[id]; lokalSchreiben('ag_pins', pins);
+      pinFormular(id, e.message);
+    } else if (/nicht gefunden/.test(e.message)) {
+      lokalSchreiben('ag_gruppen', lokalLesen('ag_gruppen', []).filter(x => x.id !== id));
+      fehlerSeite('Diese Gruppe gibt es nicht (mehr). Prüfe den Link.', () => location.href = './');
+    } else {
+      fehlerSeite(e.message, () => oeffneGruppe(id, pin));
+    }
+  }
+}
+
+function pinFormular(id, fehler = '') {
+  setTitel('Ausgaben teilen');
+  app.innerHTML = `<section class="karte schmal"><h2>PIN eingeben</h2>
+    <p class="leise klein">Diese Gruppe ist mit einem PIN geschützt. Du bekommst ihn von der Person, die dir den Link geschickt hat.</p>
+    <form id="f"><label>PIN<input id="pin" type="password" autocomplete="off" required></label>
+    <p class="fehlertext">${esc(fehler)}</p>
+    <button class="primaer gross">Öffnen</button></form></section>`;
+  $('#pin').focus();
+  $('#f').onsubmit = e => { e.preventDefault(); oeffneGruppe(id, $('#pin').value.trim()); };
+}
+
+function zeigeGruppe() {
+  const g = zustand.gruppe;
+  setTitel(g.name);
+  const salden = berechneSalden(g.mitglieder, zustand.eintraege);
+  const zahlungen = berechneAusgleich(salden);
+  const gesamt = zustand.eintraege.filter(e => e.typ !== 'ausgleich').reduce((s, e) => s + e.betragCent, 0);
+  const sortiert = [...zustand.eintraege].sort((a, b) =>
+    b.datum.localeCompare(a.datum) || String(b.erstellt).localeCompare(String(a.erstellt)));
+
+  app.innerHTML = `
+    <button class="primaer gross" id="neu">+ Neue Ausgabe</button>
+    <section class="karte">
+      <h2>Salden</h2>
+      <ul class="salden">${g.mitglieder.map(m => {
+        const c = salden[m] || 0;
+        return `<li><span>${esc(m)}</span><span class="${c > 0 ? 'plus' : c < 0 ? 'minus' : ''}">${c > 0 ? '+' : ''}${fmt(c)}</span></li>`;
+      }).join('')}</ul>
+      <p class="leise klein">Plus = bekommt Geld zurück · Minus = muss noch zahlen<br>Ausgaben insgesamt: ${fmt(gesamt)}</p>
+    </section>
+    <section class="karte">
+      <h2>So wird ausgeglichen</h2>
+      ${zahlungen.length ? `<ul class="liste">${zahlungen.map((z, i) => `
+        <li class="ausgleich"><div><strong>${esc(z.von)}</strong> zahlt <strong>${esc(z.an)}</strong>
+          <div class="betrag">${fmt(z.cent)}</div></div>
+          <button class="klein-btn" data-zahlung="${i}">Bezahlt</button></li>`).join('')}</ul>`
+        : `<p class="leise">Alles ausgeglichen.</p>`}
+    </section>
+    <section class="karte">
+      <h2>Einträge</h2>
+      ${sortiert.length ? `<ul class="liste">${sortiert.map(eintragHtml).join('')}</ul>`
+        : `<p class="leise">Noch keine Einträge. Tippe oben auf „+ Neue Ausgabe“.</p>`}
+    </section>
+    <p class="fuss"><button class="link" id="aktualisieren">Aktualisieren</button> ·
+      <a href="./">Alle Gruppen</a> · <button class="link" id="abmelden">PIN auf diesem Gerät vergessen</button></p>`;
+
+  $('#neu').onclick = () => eintragFormular(null);
+  $('#aktualisieren').onclick = () => oeffneGruppe(g.id);
+  $('#abmelden').onclick = () => {
+    const pins = lokalLesen('ag_pins', {}); delete pins[g.id]; lokalSchreiben('ag_pins', pins);
+    location.href = './';
+  };
+  $$('[data-zahlung]').forEach(b => b.onclick = async () => {
+    const z = zahlungen[Number(b.dataset.zahlung)];
+    const ok = await bestaetigen(`Hat ${z.von} an ${z.an} ${fmt(z.cent)} gezahlt? Das wird als Ausgleich eingetragen.`, 'Ja, bezahlt');
+    if (!ok) return;
+    speichereEintrag({ typ: 'ausgleich', datum: heute(), beschreibung: 'Ausgleich', betragCent: z.cent,
+      bezahltVon: z.von, anteile: { [z.an]: 100 } }, 'Ausgleich eingetragen');
+  });
+  $$('[data-eintrag]').forEach(b => b.onclick = async () => {
+    const e = zustand.eintraege.find(x => x.id === b.dataset.eintrag);
+    if (!e) return;
+    if (e.typ === 'ausgleich') {
+      const an = Object.keys(e.anteile)[0];
+      if (await bestaetigen(`Ausgleich „${e.bezahltVon} → ${an}: ${fmt(e.betragCent)}“ löschen?`, 'Löschen', true)) loescheEintrag(e.id);
+    } else {
+      eintragFormular(e);
+    }
+  });
+}
+
+function eintragHtml(e) {
+  if (e.typ === 'ausgleich') {
+    const an = Object.keys(e.anteile)[0];
+    return `<li><button class="zeile ausg" data-eintrag="${esc(e.id)}">
+      <div class="oben"><span>Ausgleich: ${esc(e.bezahltVon)} → ${esc(an)}</span><span class="betrag">${fmt(e.betragCent)}</span></div>
+      <div class="leise klein">${datumDeutsch(e.datum)}</div></button></li>`;
+  }
+  const namen = Object.keys(e.anteile);
+  const gleich = istGleich(e.anteile);
+  const fuer = gleich
+    ? (namen.length === zustand.gruppe.mitglieder.length ? 'alle gleich' : namen.map(esc).join(', ') + ' (gleich)')
+    : namen.map(n => `${esc(n)} ${prozentText(e.anteile[n])} %`).join(', ');
+  return `<li><button class="zeile" data-eintrag="${esc(e.id)}">
+    <div class="oben"><span>${esc(e.beschreibung || 'Ausgabe')}</span><span class="betrag">${fmt(e.betragCent)}</span></div>
+    <div class="leise klein">${datumDeutsch(e.datum)} · bezahlt von ${esc(e.bezahltVon)} · für ${fuer}</div></button></li>`;
+}
+
+function istGleich(anteile) {
+  const werte = Object.values(anteile).map(Number);
+  return werte.every(p => Math.abs(p - 100 / werte.length) < 0.01);
+}
+
+function eintragFormular(e) {
+  const g = zustand.gruppe;
+  const neu = !e;
+  const anteile = e ? e.anteile : Object.fromEntries(g.mitglieder.map(m => [m, 100 / g.mitglieder.length]));
+  const eigene = e ? !istGleich(e.anteile) : false;
+  const d = oeffneDialog(`
+    <h2>${neu ? 'Neue Ausgabe' : 'Ausgabe bearbeiten'}</h2>
+    <form id="ef" novalidate>
+      <label>Wofür?<input name="beschreibung" maxlength="100" placeholder="z. B. Einkauf, Tanken, Pizza" value="${esc(e ? e.beschreibung : '')}"></label>
+      <div class="zwei">
+        <label>Betrag in €<input name="betrag" inputmode="decimal" placeholder="0,00" autocomplete="off"
+          value="${e ? (e.betragCent / 100).toFixed(2).replace('.', ',') : ''}"></label>
+        <label>Datum<input name="datum" type="date" value="${esc(e ? e.datum : heute())}"></label>
+      </div>
+      <label>Bezahlt von<select name="bezahltVon">${g.mitglieder.map(m =>
+        `<option ${e && e.bezahltVon === m ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select></label>
+      <fieldset>
+        <legend>Aufteilen auf</legend>
+        <label class="schalter"><input type="checkbox" id="eigene" ${eigene ? 'checked' : ''}> Prozente selbst festlegen</label>
+        <ul class="anteile">${g.mitglieder.map((m, i) => `
+          <li><label class="check"><input type="checkbox" class="dabei" data-i="${i}" ${m in anteile ? 'checked' : ''}> ${esc(m)}</label>
+            <span class="pz"><input class="prozent" data-i="${i}" inputmode="decimal" autocomplete="off"
+              value="${m in anteile ? prozentText(anteile[m]) : ''}"> %</span>
+            <span class="euro" data-i="${i}"></span></li>`).join('')}</ul>
+        <p id="summe" class="klein"></p>
+      </fieldset>
+      <p class="fehlertext" id="ffehler"></p>
+      <div class="knoepfe">
+        ${neu ? '' : '<button type="button" class="gefahr links" id="loeschen">Löschen</button>'}
+        <button type="button" id="abbrechen">Abbrechen</button>
+        <button class="primaer" id="speichern">Speichern</button>
+      </div>
+    </form>`);
+
+  const f = d.querySelector('#ef');
+  const eigeneBox = d.querySelector('#eigene');
+  const haken = $$('.dabei', d);
+  const felder = $$('.prozent', d);
+  const euros = $$('.euro', d);
+
+  function aktuelleAnteile() {
+    const dabei = g.mitglieder.filter((m, i) => haken[i].checked);
+    const erg = {};
+    if (!eigeneBox.checked) dabei.forEach(m => { erg[m] = Math.round(10000 * 100 / dabei.length) / 10000; });
+    else g.mitglieder.forEach((m, i) => { if (haken[i].checked) erg[m] = zahlLesen(felder[i].value); });
+    return erg;
+  }
+  function aktualisiere(quelle) {
+    if (quelle) d.querySelector('#ffehler').textContent = '';
+    const dabei = haken.filter(h => h.checked).length;
+    g.mitglieder.forEach((m, i) => {
+      if (!haken[i].checked) { felder[i].value = ''; felder[i].disabled = true; return; }
+      if (!eigeneBox.checked) { felder[i].value = prozentText(100 / dabei); felder[i].disabled = true; }
+      else {
+        felder[i].disabled = false;
+        if (quelle === haken[i] && felder[i].value === '') felder[i].value = '0';
+      }
+    });
+    const a = aktuelleAnteile();
+    const summe = Object.values(a).reduce((s, p) => s + (isNaN(p) ? 0 : p), 0);
+    const anzeige = $('#summe', d);
+    if (!dabei) { anzeige.textContent = 'Bitte mindestens eine Person auswählen.'; anzeige.className = 'klein minus'; }
+    else if (Math.abs(summe - 100) < 0.01) { anzeige.textContent = 'Summe: 100 % ✓'; anzeige.className = 'klein ok'; }
+    else {
+      const diff = 100 - summe;
+      anzeige.textContent = `Summe: ${prozentText(summe)} % – ${diff > 0 ? 'es fehlen' : 'zu viel'}: ${prozentText(Math.abs(diff))} %`;
+      anzeige.className = 'klein minus';
+    }
+    const betrag = Math.round(zahlLesen(f.betrag.value) * 100);
+    const gueltig = betrag > 0 && Object.values(a).every(p => p > 0);
+    const teile = gueltig ? verteile(betrag, a) : {};
+    g.mitglieder.forEach((m, i) => { euros[i].textContent = m in teile ? fmt(teile[m]) : ''; });
+  }
+
+  eigeneBox.onchange = () => aktualisiere(eigeneBox);
+  haken.forEach(h => h.onchange = () => aktualisiere(h));
+  felder.forEach(x => x.oninput = () => aktualisiere(x));
+  f.betrag.oninput = () => aktualisiere(f.betrag);
+  aktualisiere();
+  if (neu) setTimeout(() => f.beschreibung.focus(), 50);
+
+  d.querySelector('#abbrechen').onclick = () => schliesseDialog(d);
+  if (!neu) d.querySelector('#loeschen').onclick = async () => {
+    if (await bestaetigen(`„${e.beschreibung || 'Ausgabe'}“ (${fmt(e.betragCent)}) wirklich löschen?`, 'Löschen', true)) {
+      schliesseDialog(d);
+      loescheEintrag(e.id);
+    }
+  };
+  f.onsubmit = async ev => {
+    ev.preventDefault();
+    const fehler = d.querySelector('#ffehler');
+    const betrag = Math.round(zahlLesen(f.betrag.value) * 100);
+    const a = aktuelleAnteile();
+    const summe = Object.values(a).reduce((s, p) => s + p, 0);
+    let meldung = '';
+    if (!f.beschreibung.value.trim()) meldung = 'Bitte eintragen, wofür das Geld war.';
+    else if (!(betrag > 0)) meldung = 'Bitte einen gültigen Betrag eingeben, z. B. 23,40.';
+    else if (!/^\d{4}-\d{2}-\d{2}$/.test(f.datum.value)) meldung = 'Bitte ein Datum wählen.';
+    else if (!Object.keys(a).length) meldung = 'Bitte mindestens eine Person auswählen.';
+    else if (Object.values(a).some(p => !(p > 0))) meldung = 'Jede ausgewählte Person braucht einen Anteil über 0 %.';
+    else if (Math.abs(summe - 100) >= 0.01) meldung = 'Die Prozente müssen zusammen genau 100 % ergeben.';
+    fehler.textContent = meldung;
+    if (meldung) return;
+    const knopf = d.querySelector('#speichern');
+    knopf.disabled = true; knopf.textContent = 'Speichert …';
+    const ok = await speichereEintrag({ id: e ? e.id : undefined, typ: 'ausgabe', datum: f.datum.value,
+      beschreibung: f.beschreibung.value.trim(), betragCent: betrag, bezahltVon: f.bezahltVon.value, anteile: a },
+      neu ? 'Ausgabe gespeichert' : 'Änderung gespeichert', fehler);
+    if (ok) schliesseDialog(d);
+    else { knopf.disabled = false; knopf.textContent = 'Speichern'; }
+  };
+}
+
+async function speichereEintrag(eintrag, erfolg, fehlerFeld) {
+  try {
+    const d = await api('eintrag.speichern', { gruppe: zustand.gruppe.id, pin: zustand.pin, eintrag });
+    zustand.gruppe = d.gruppe; zustand.eintraege = d.eintraege;
+    zeigeGruppe();
+    toast(erfolg);
+    return true;
+  } catch (e) {
+    if (fehlerFeld) fehlerFeld.textContent = e.message; else toast(e.message, true);
+    return false;
+  }
+}
+async function loescheEintrag(id) {
+  try {
+    const d = await api('eintrag.loeschen', { gruppe: zustand.gruppe.id, pin: zustand.pin, id });
+    zustand.gruppe = d.gruppe; zustand.eintraege = d.eintraege;
+    zeigeGruppe();
+    toast('Gelöscht');
+  } catch (e) { toast(e.message, true); }
+}
+
+/* ================= Startseite ================= */
+function zeigeStart() {
+  setTitel('Ausgaben teilen');
+  const bekannt = lokalLesen('ag_gruppen', []);
+  app.innerHTML = `
+    <section class="karte">
+      <h2>Deine Gruppen</h2>
+      ${bekannt.length ? `<ul class="liste">${bekannt.map(g =>
+        `<li><a class="zeile" href="?g=${encodeURIComponent(g.id)}"><div class="oben"><span>${esc(g.name)}</span><span>›</span></div></a></li>`).join('')}</ul>`
+        : `<p class="leise">Öffne den Link, den du für deine Gruppe bekommen hast. Danach erscheint die Gruppe hier.</p>`}
+    </section>
+    <p class="fuss"><a href="?admin">Verwaltung</a></p>`;
+}
+
+/* ================= Verwaltung (nur mit Admin-PIN) ================= */
+let adminPin = null;
+
+async function zeigeAdmin(pinNeu, fehler = '') {
+  setTitel('Verwaltung');
+  const pin = pinNeu ?? lokalLesen('ag_admin', null);
+  if (!pin) return adminPinFormular(fehler);
+  laden();
+  try {
+    const d = await api('admin.liste', { adminPin: pin });
+    adminPin = pin;
+    lokalSchreiben('ag_admin', pin);
+    adminListe(d.gruppen);
+  } catch (e) {
+    if (/PIN|Versuche/.test(e.message)) { lokalSchreiben('ag_admin', null); adminPinFormular(e.message); }
+    else fehlerSeite(e.message, () => zeigeAdmin(pin));
+  }
+}
+
+function adminPinFormular(fehler = '') {
+  app.innerHTML = `<section class="karte schmal"><h2>Verwaltung</h2>
+    <p class="leise klein">Hier legst du Gruppen an. Dafür brauchst du den Admin-PIN aus deinem Apps Script.</p>
+    <form id="f"><label>Admin-PIN<input id="pin" type="password" autocomplete="off" required></label>
+    <p class="fehlertext">${esc(fehler)}</p>
+    <button class="primaer gross">Anmelden</button></form>
+    <p class="fuss"><a href="./">Zurück</a></p></section>`;
+  $('#pin').focus();
+  $('#f').onsubmit = e => { e.preventDefault(); zeigeAdmin($('#pin').value.trim()); };
+}
+
+function gruppenLink(id) { return location.origin + location.pathname + '?g=' + encodeURIComponent(id); }
+
+function adminListe(gruppen) {
+  app.innerHTML = `
+    <button class="primaer gross" id="neueGruppe">+ Neue Gruppe</button>
+    <section class="karte">
+      <h2>Gruppen</h2>
+      ${gruppen.length ? `<ul class="liste">${gruppen.map((g, i) => `
+        <li class="gruppe-info"><div><strong>${esc(g.name)}</strong>
+          <div class="leise klein">${g.mitglieder.map(esc).join(', ')}<br>PIN: ${esc(g.pin)}</div></div>
+          <div class="knoepfe">
+            <button class="klein-btn" data-teilen="${i}">Teilen</button>
+            <button class="klein-btn" data-oeffnen="${i}">Öffnen</button>
+            <button class="klein-btn" data-bearbeiten="${i}">✎</button>
+          </div></li>`).join('')}</ul>`
+        : `<p class="leise">Noch keine Gruppen. Lege oben die erste an.</p>`}
+    </section>
+    <p class="fuss"><a href="./">Startseite</a> · <button class="link" id="adminAus">Abmelden</button></p>`;
+
+  $('#neueGruppe').onclick = () => gruppenFormular(null);
+  $('#adminAus').onclick = () => { lokalSchreiben('ag_admin', null); location.href = './'; };
+  $$('[data-bearbeiten]').forEach(b => b.onclick = () => gruppenFormular(gruppen[b.dataset.bearbeiten]));
+  $$('[data-oeffnen]').forEach(b => b.onclick = () => {
+    const g = gruppen[b.dataset.oeffnen];
+    const pins = lokalLesen('ag_pins', {}); pins[g.id] = g.pin; lokalSchreiben('ag_pins', pins);
+    location.href = gruppenLink(g.id);
+  });
+  $$('[data-teilen]').forEach(b => b.onclick = () => teilen(gruppen[b.dataset.teilen]));
+}
+
+async function teilen(g) {
+  const text = `Ausgaben-Gruppe „${g.name}“\nLink: ${gruppenLink(g.id)}\nPIN: ${g.pin}`;
+  if (navigator.share) {
+    try { await navigator.share({ title: g.name, text }); return; } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  try { await navigator.clipboard.writeText(text); toast('Link und PIN kopiert'); }
+  catch (e) { window.prompt('Zum Kopieren:', text.replace(/\n/g, ' · ')); }
+}
+
+function gruppenFormular(g) {
+  const neu = !g;
+  const d = oeffneDialog(`
+    <h2>${neu ? 'Neue Gruppe' : 'Gruppe bearbeiten'}</h2>
+    <form id="gf" novalidate>
+      <label>Name der Gruppe<input name="gname" maxlength="60" placeholder="z. B. WG, Urlaub Ostsee" value="${esc(g ? g.name : '')}"></label>
+      <label>Personen (eine pro Zeile)<textarea name="mitglieder" placeholder="Karsten&#10;Anna&#10;Ben">${esc(g ? g.mitglieder.join('\n') : '')}</textarea></label>
+      ${neu ? '' : '<p class="leise klein">Personen, die schon in Einträgen vorkommen, kannst du nicht entfernen oder umbenennen – neue hinzufügen geht immer.</p>'}
+      <label>Gruppen-PIN (mind. 4 Zeichen)<input name="pin" autocomplete="off" value="${esc(g ? g.pin : zufallsPin())}"></label>
+      <p class="fehlertext" id="gfehler"></p>
+      <div class="knoepfe">
+        ${neu ? '' : '<button type="button" class="gefahr links" id="gloeschen">Gruppe löschen</button>'}
+        <button type="button" id="gabbrechen">Abbrechen</button>
+        <button class="primaer" id="gspeichern">Speichern</button>
+      </div>
+    </form>`);
+  const f = d.querySelector('#gf');
+  const fehler = d.querySelector('#gfehler');
+  d.querySelector('#gabbrechen').onclick = () => schliesseDialog(d);
+  if (!neu) d.querySelector('#gloeschen').onclick = async () => {
+    if (!await bestaetigen(`Gruppe „${g.name}“ mit allen Einträgen endgültig löschen? Das lässt sich nicht rückgängig machen.`, 'Endgültig löschen', true)) return;
+    try {
+      const r = await api('admin.loeschen', { adminPin, id: g.id });
+      schliesseDialog(d); adminListe(r.gruppen); toast('Gruppe gelöscht');
+    } catch (e) { fehler.textContent = e.message; }
+  };
+  f.onsubmit = async ev => {
+    ev.preventDefault();
+    const gruppe = {
+      id: g ? g.id : undefined,
+      name: f.gname.value.trim(),
+      pin: f.pin.value.trim(),
+      mitglieder: f.mitglieder.value.split(/\n|,/).map(s => s.trim()).filter(Boolean)
+    };
+    const knopf = d.querySelector('#gspeichern');
+    knopf.disabled = true;
+    try {
+      const r = await api('admin.speichern', { adminPin, gruppe });
+      schliesseDialog(d); adminListe(r.gruppen); toast(neu ? 'Gruppe angelegt' : 'Gruppe gespeichert');
+    } catch (e) { fehler.textContent = e.message; knopf.disabled = false; }
+  };
+}
+
+function zufallsPin() {
+  const zeichen = 'abcdefghjkmnpqrstuvwxyz23456789';
+  const z = new Uint32Array(6);
+  crypto.getRandomValues(z);
+  return Array.from(z, n => zeichen[n % zeichen.length]).join('');
+}
+
+/* ================= Start ================= */
+(function start() {
+  const p = new URLSearchParams(location.search);
+  if (p.has('admin')) return zeigeAdmin();
+  const g = p.get('g');
+  if (g) return oeffneGruppe(g);
+  zeigeStart();
+})();
+</script>
+</body>
+</html>

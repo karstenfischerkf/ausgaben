@@ -83,6 +83,10 @@
   #summe { margin: 6px 0 0; font-weight: 600; }
   .knoepfe { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; margin-top: 16px; }
   .knoepfe .links { margin-right: auto; }
+  .gruppe-zeile { display: flex; align-items: center; gap: 6px; }
+  .gruppe-zeile .zeile { flex: 1; }
+  .entfernen { border: 0; background: none; color: var(--leise); padding: 8px 6px 8px 10px; font-size: .95rem; }
+  #hinzufuegen { margin-top: 12px; color: var(--akzent); font-weight: 600; }
   .gruppe-info { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 11px 0; }
   .gruppe-info .knoepfe { margin: 0; flex-wrap: nowrap; }
   .dialog-hg { position: fixed; inset: 0; z-index: 20; background: rgba(0,0,0,.45);
@@ -520,9 +524,11 @@ function zeigeStart() {
   app.innerHTML = `
     <section class="karte">
       <h2>Deine Gruppen</h2>
-      ${bekannt.length ? `<ul class="liste">${bekannt.map(g =>
-        `<li><a class="zeile" href="?g=${encodeURIComponent(g.id)}"><div class="oben"><span>${esc(g.name)}</span><span>›</span></div></a></li>`).join('')}</ul>`
-        : `<p class="leise">Öffne den Link, den du für deine Gruppe bekommen hast. Danach erscheint die Gruppe hier.</p>`}
+      ${bekannt.length ? `<ul class="liste">${bekannt.map((g, i) =>
+        `<li class="gruppe-zeile"><a class="zeile" href="?g=${encodeURIComponent(g.id)}"><div class="oben"><span>${esc(g.name)}</span><span>›</span></div></a>
+          <button class="entfernen" data-entfernen="${i}" aria-label="${esc(g.name)} von diesem Gerät entfernen" title="Von diesem Gerät entfernen">✕</button></li>`).join('')}</ul>`
+        : `<p class="leise">Noch keine Gruppen auf diesem Gerät. Öffne den Link deiner Gruppe oder füge sie hier hinzu.</p>`}
+      <button class="gross" id="hinzufuegen">+ Gruppe hinzufügen</button>
     </section>
     ${istInstalliert() ? '' : `<section class="karte tipp"><details><summary>Als App auf den Startbildschirm legen</summary>
       <p><strong>iPhone (Safari):</strong></p>
@@ -534,6 +540,67 @@ function zeigeStart() {
       <p>Danach öffnet sich die App im Vollbild. Beim ersten Öffnen dort einmal den PIN der Gruppe eingeben.</p>
     </details></section>`}
     <p class="fuss"><a href="?admin">Verwaltung</a></p>`;
+  $('#hinzufuegen').onclick = gruppeHinzufuegen;
+  $$('[data-entfernen]').forEach(b => b.onclick = async () => {
+    const g = bekannt[Number(b.dataset.entfernen)];
+    if (!await bestaetigen(`„${g.name}“ von diesem Gerät entfernen? Die Gruppe selbst und alle Einträge bleiben erhalten.`, 'Entfernen')) return;
+    lokalSchreiben('ag_gruppen', lokalLesen('ag_gruppen', []).filter(x => x.id !== g.id));
+    const pins = lokalLesen('ag_pins', {}); delete pins[g.id]; lokalSchreiben('ag_pins', pins);
+    zeigeStart();
+  });
+}
+
+// Gruppe per Link/Code + PIN zur Liste auf diesem Gerät hinzufügen
+function gruppeHinzufuegen() {
+  const d = oeffneDialog(`
+    <h2>Gruppe hinzufügen</h2>
+    <p class="leise klein">Füg den Link der Gruppe ein – oder einfach die ganze Nachricht, die du über „Teilen“ bekommen hast. Den Gruppen-Code findest du auch in der Verwaltung.</p>
+    <form id="hf" novalidate>
+      <label>Link oder Gruppen-Code<input name="code" autocomplete="off" placeholder="…/ausgaben/?g=… oder Code"></label>
+      <label>PIN<input name="pin" type="password" autocomplete="off"></label>
+      <p class="fehlertext" id="hfehler"></p>
+      <div class="knoepfe">
+        <button type="button" id="habbrechen">Abbrechen</button>
+        <button class="primaer" id="hspeichern">Hinzufügen</button>
+      </div>
+    </form>`);
+  const f = d.querySelector('#hf');
+  const fehler = d.querySelector('#hfehler');
+  setTimeout(() => f.code.focus(), 50);
+  // Wurde die ganze geteilte Nachricht eingefügt? Dann PIN automatisch übernehmen.
+  f.code.oninput = () => {
+    const pin = f.code.value.match(/PIN:\s*(\S+)/i);
+    if (pin && !f.pin.value) f.pin.value = pin[1];
+    fehler.textContent = '';
+  };
+  d.querySelector('#habbrechen').onclick = () => schliesseDialog(d);
+  f.onsubmit = async ev => {
+    ev.preventDefault();
+    const id = codeAusText(f.code.value);
+    const pin = f.pin.value.trim();
+    if (!id) { fehler.textContent = 'Bitte den Link oder Code der Gruppe eingeben.'; return; }
+    if (!pin) { fehler.textContent = 'Bitte den PIN der Gruppe eingeben.'; return; }
+    const knopf = d.querySelector('#hspeichern');
+    knopf.disabled = true; knopf.textContent = 'Prüft …';
+    try {
+      const r = await api('gruppe.laden', { gruppe: id, pin });
+      const pins = lokalLesen('ag_pins', {}); pins[id] = pin; lokalSchreiben('ag_pins', pins);
+      merkeGruppe(r.gruppe);
+      schliesseDialog(d);
+      toast(`„${r.gruppe.name}“ hinzugefügt`);
+      zeigeStart();
+    } catch (e) {
+      fehler.textContent = /nicht gefunden/.test(e.message) ? 'Diese Gruppe gibt es nicht. Prüfe Link bzw. Code.' : e.message;
+      knopf.disabled = false; knopf.textContent = 'Hinzufügen';
+    }
+  };
+}
+function codeAusText(text) {
+  text = String(text || '').trim();
+  const imLink = text.match(/[?&]g=([^&\s#]+)/);
+  if (imLink) return decodeURIComponent(imLink[1]);
+  const code = text.match(/^[A-Za-z0-9_-]{4,40}$/);
+  return code ? text : '';
 }
 function istInstalliert() {
   return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
@@ -578,7 +645,7 @@ function adminListe(gruppen) {
       <h2>Gruppen</h2>
       ${gruppen.length ? `<ul class="liste">${gruppen.map((g, i) => `
         <li class="gruppe-info"><div><strong>${esc(g.name)}</strong>
-          <div class="leise klein">${g.mitglieder.map(esc).join(', ')}<br>PIN: ${esc(g.pin)}</div></div>
+          <div class="leise klein">${g.mitglieder.map(esc).join(', ')}<br>Code: ${esc(g.id)} · PIN: ${esc(g.pin)}</div></div>
           <div class="knoepfe">
             <button class="klein-btn" data-teilen="${i}">Teilen</button>
             <button class="klein-btn" data-oeffnen="${i}">Öffnen</button>

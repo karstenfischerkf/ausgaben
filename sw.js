@@ -1,6 +1,6 @@
 // Kleiner Service Worker: macht die App installierbar und lädt die Oberfläche
 // auch bei schlechtem Netz. Daten (Google Apps Script) werden NIE zwischengespeichert.
-const CACHE = 'ausgaben-v1';
+const CACHE = 'ausgaben-v2';
 const DATEIEN = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
